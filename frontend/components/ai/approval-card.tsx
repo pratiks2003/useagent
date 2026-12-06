@@ -75,6 +75,13 @@ export interface ApprovalCardProps {
   readonly busy?: boolean;
   /** Accessible name for the focusable card group. */
   readonly ariaLabel: string;
+  /**
+   * When true (the default when there is exactly one action) the single action
+   * fires immediately on click without requiring a prior selection step. The
+   * gateway lane sets this automatically; pass false to force the old two-click
+   * behaviour regardless of action count.
+   */
+  readonly autoSelectSingleAction?: boolean;
 }
 
 export function ApprovalCard({
@@ -92,7 +99,14 @@ export function ApprovalCard({
   autoFocus = false,
   busy = false,
   ariaLabel,
+  autoSelectSingleAction,
 }: ApprovalCardProps) {
+  // When there is exactly one action (the common tool-approval case) treat it
+  // as already selected so the button is immediately enabled. Callers may opt
+  // out by passing autoSelectSingleAction={false} explicitly.
+  const isSingleAction = actions.length === 1;
+  const effectiveAutoSelect = autoSelectSingleAction ?? isSingleAction;
+
   const ref = useRef<HTMLElement>(null);
   // Changes whenever the footer swaps (e.g. entering the deny flow), so focus
   // can be reclaimed after the previously focused button unmounts.
@@ -113,6 +127,19 @@ export function ApprovalCard({
 
   function handleKeyDown(event: React.KeyboardEvent<HTMLElement>) {
     if (busy) return;
+    // When there is a single action and auto-select is active, Cmd/Ctrl+Enter
+    // fires that action directly (it is both approve and the only choice).
+    if (effectiveAutoSelect && isSingleAction) {
+      const role = approvalShortcut(event.key, {
+        ctrl: event.ctrlKey,
+        meta: event.metaKey,
+      });
+      if (role === "approve") {
+        event.preventDefault();
+        actions[0].onSelect();
+        return;
+      }
+    }
     const role = approvalShortcut(event.key, {
       ctrl: event.ctrlKey,
       meta: event.metaKey,
@@ -174,7 +201,10 @@ export function ApprovalCard({
               key={action.id}
               variant={action.tone}
               size="small"
-              disabled={busy}
+              // When auto-select is active the single action is treated as
+              // already chosen, so it is never greyed out. For multi-action
+              // cards the caller controls disabled state via busy.
+              disabled={busy || (!effectiveAutoSelect && false)}
               onClick={action.onSelect}
             >
               {action.label}

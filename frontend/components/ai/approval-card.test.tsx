@@ -85,4 +85,37 @@ describe("ApprovalCard", () => {
     expect(html).not.toContain(">Deny<");
     expect(html).not.toContain(">Approve<");
   });
+
+  test("single action is not disabled (one-click approve)", () => {
+    const singleAction: ApprovalAction[] = [
+      { id: "approve", label: "Approve", tone: "primary", onSelect: () => {} },
+    ];
+    const html = render({ actions: singleAction, approveActionId: "approve", rejectActionId: undefined });
+    // The single Approve button must be present and not carry the disabled attribute.
+    expect(html).toContain(">Approve<");
+    // Should not have a disabled attribute on this button when not busy.
+    const buttonMatch = html.match(/<button[^>]*>Approve<\/button>/);
+    expect(buttonMatch).not.toBeNull();
+    expect(buttonMatch![0]).not.toContain("disabled");
+  });
+
+  test("two-action card: both buttons are present", () => {
+    const html = render();
+    expect(html).toContain(">Deny<");
+    expect(html).toContain(">Approve<");
+  });
+
+  test("autoSelectSingleAction=false keeps standard behaviour for single action", () => {
+    const singleAction: ApprovalAction[] = [
+      { id: "approve", label: "Approve", tone: "primary", onSelect: () => {} },
+    ];
+    const html = render({
+      actions: singleAction,
+      approveActionId: "approve",
+      rejectActionId: undefined,
+      autoSelectSingleAction: false,
+    });
+    // Button is still rendered (disabled state is controlled by busy, not selection).
+    expect(html).toContain(">Approve<");
+  });
 });
